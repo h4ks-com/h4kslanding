@@ -89,20 +89,6 @@ class UserProfile(models.Model):
         return f"{self.user.username}'s profile"
 
 
-class ChatLine(models.Model):
-    class Meta:
-        ordering = ['created_at']
-        verbose_name_plural = "Chat Lines"
-
-    nick = models.CharField(max_length=100)
-    message = models.TextField()
-    channel = models.CharField(max_length=100, default='#lobby')
-    created_at = models.DateTimeField(auto_now_add=True)
-
-    def __str__(self):
-        return f"<{self.nick}> {self.message[:60]}"
-
-
 class Announcement(models.Model):
     class Meta:
         ordering = ['-pinned', '-created_at']

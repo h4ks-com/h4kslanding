@@ -6,7 +6,7 @@ from django.contrib.auth.admin import UserAdmin as BaseUserAdmin
 from django.contrib.auth.models import User
 from django.shortcuts import render
 
-from .models import Location, App, PendingUser, UserProfile, Announcement, FeaturedProject, ApiToken, ChatLine
+from .models import Location, App, PendingUser, UserProfile, Announcement, FeaturedProject, ApiToken
 
 
 class BulkSetMixin:
@@ -133,15 +133,3 @@ class ApiTokenAdmin(admin.ModelAdmin):
             )
         else:
             super().save_model(request, obj, form, change)
-
-
-@admin.register(ChatLine)
-class ChatLineAdmin(admin.ModelAdmin):
-    list_display = ('nick', 'channel', 'created_at', 'short_message')
-    list_filter = ('channel', 'created_at')
-    search_fields = ('nick', 'message')
-    readonly_fields = ('created_at',)
-
-    def short_message(self, obj):
-        return obj.message[:80]
-    short_message.short_description = 'Message'

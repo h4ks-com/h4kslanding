@@ -4,20 +4,22 @@
 {% block title %}h4ks.com{% endblock %}
 
 {% block extra_css %}
-/* top layout */
-.top-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 2rem;
-  margin-top: 2.2rem;
-}
-
 /* announcements */
+.announcements-section { margin-top: 2.2rem; }
+
 .announce-list {
   list-style: none;
   max-height: 360px;
   overflow-y: auto;
+  padding-right: 0.9rem;
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) var(--bg);
 }
+
+.announce-list::-webkit-scrollbar { width: 4px; }
+.announce-list::-webkit-scrollbar-track { background: var(--bg); }
+.announce-list::-webkit-scrollbar-thumb { background: var(--border); }
+.announce-list::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
 
 .announce-entry {
   padding: 0.55rem 0;
@@ -43,46 +45,6 @@
   font-size: 0.93rem;
   color: var(--text);
   line-height: 1.65;
-}
-
-/* chat */
-.chat-window {
-  background: var(--bg-panel);
-  border: 1px solid var(--border);
-  border-top: 2px solid var(--accent2);
-  padding: 0.75rem 0.9rem;
-  font-family: 'Courier New', monospace;
-  font-size: 0.84rem;
-  height: 360px;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: var(--border) var(--bg-panel);
-}
-
-.chat-window::-webkit-scrollbar { width: 4px; }
-.chat-window::-webkit-scrollbar-track { background: var(--bg-panel); }
-.chat-window::-webkit-scrollbar-thumb { background: var(--border); }
-.chat-window::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
-
-.chat-line {
-  display: flex;
-  gap: 0.4rem;
-  padding: 0.12rem 0;
-  align-items: baseline;
-  flex-wrap: wrap;
-}
-
-.chat-ts   { color: var(--text-dim); font-size: 0.76rem; flex-shrink: 0; }
-.chat-nick { font-weight: bold; flex-shrink: 0; white-space: nowrap; }
-.chat-msg  { color: var(--text-mid); word-break: break-word; }
-
-.chat-sep {
-  text-align: center;
-  color: var(--border);
-  font-size: 0.7rem;
-  padding: 0.5rem 0 0.3rem;
-  user-select: none;
-  letter-spacing: 0.05em;
 }
 
 /* projects */
@@ -318,13 +280,11 @@ a.community-card:hover { background: #1a1f30; text-decoration: none; }
 /* responsive */
 @media (max-width: 700px) {
   .container { padding: 0 1rem 3rem; }
-  .top-grid { grid-template-columns: 1fr; }
   header { flex-direction: column; gap: 0.6rem; }
   nav { padding-top: 0; }
   .project-card { width: 240px; }
 }
 @media (max-width: 960px) and (min-width: 701px) {
-  .top-grid { grid-template-columns: 1fr; }
   .project-card { width: 260px; }
 }
 {% endblock %}
@@ -332,18 +292,9 @@ a.community-card:hover { background: #1a1f30; text-decoration: none; }
 {% block content %}
   {% include "partials/nav.html" %}
 
-  <div class="top-grid">
-
-    <div>
-      <div class="section-label">announcements</div>
-      <ul class="announce-list" id="announce-list"></ul>
-    </div>
-
-    <div>
-      <div class="section-label">chat snip · <a href="https://chat.h4ks.com" style="font-size:0.9em;letter-spacing:0">chat.h4ks.com</a></div>
-      <div class="chat-window" id="chat-window"></div>
-    </div>
-
+  <div class="announcements-section">
+    <div class="section-label">announcements</div>
+    <ul class="announce-list" id="announce-list"></ul>
   </div>
 
   <div class="projects-section">
@@ -497,109 +448,6 @@ a.community-card:hover { background: #1a1f30; text-decoration: none; }
 {% block scripts %}
 <script>
 (function () {
-  // ── nick → deterministic colour ──────────────────────────────────
-  const NICK_COLORS = ['#58a6a0','#d29922','#a371f7','#e05c5c','#4a9eff','#79c0ff'];
-  function nickColor(nick) {
-    let h = 0;
-    for (let i = 0; i < nick.length; i++) h = (h * 31 + nick.charCodeAt(i)) >>> 0;
-    return NICK_COLORS[h % NICK_COLORS.length];
-  }
-
-  // ── Chat ─────────────────────────────────────────────────────────
-  const chatWin = document.getElementById('chat-window');
-  let chatOldestId = null;
-  let chatHasMore  = true;
-  let chatLoading  = false;
-  let chatLastDay  = null;
-
-  function fmtDate(iso) {
-    return new Date(iso).toLocaleDateString('en-GB', {weekday:'short', day:'2-digit', month:'short', year:'numeric'});
-  }
-  function fmtTime(iso) {
-    return new Date(iso).toLocaleTimeString('en-GB', {hour:'2-digit', minute:'2-digit'});
-  }
-
-  function buildChatFrag(lines, prepend) {
-    const frag = document.createDocumentFragment();
-    // when prepending we compute day from the lines themselves, not the current tail
-    let localLastDay = prepend ? null : chatLastDay;
-
-    for (const line of lines) {
-      const day = fmtDate(line.created_at);
-      if (day !== localLastDay) {
-        const sep = document.createElement('div');
-        sep.className = 'chat-sep';
-        sep.textContent = '── ' + day + ' ──';
-        frag.appendChild(sep);
-        localLastDay = day;
-      }
-
-      const el   = document.createElement('div');
-      el.className = 'chat-line';
-
-      const ts   = document.createElement('span');
-      ts.className = 'chat-ts';
-      ts.textContent = fmtTime(line.created_at);
-
-      const nick = document.createElement('span');
-      nick.className = 'chat-nick';
-      nick.textContent = '<' + line.nick + '>';
-      nick.style.color = nickColor(line.nick);
-
-      const msg  = document.createElement('span');
-      msg.className = 'chat-msg';
-      msg.textContent = line.message;
-
-      el.appendChild(ts); el.appendChild(nick); el.appendChild(msg);
-      frag.appendChild(el);
-    }
-
-    if (!prepend && lines.length) chatLastDay = localLastDay;
-    return frag;
-  }
-
-  async function loadChat(prepend) {
-    if (chatLoading) return;
-    if (prepend && !chatHasMore) return;
-    chatLoading = true;
-
-    const url = (prepend && chatOldestId)
-      ? '/api/chat/?limit=50&before=' + chatOldestId
-      : '/api/chat/?limit=50';
-
-    try {
-      const data = await fetch(url).then(r => r.json());
-
-      if (prepend) {
-        const oldH = chatWin.scrollHeight;
-        const oldTop = chatWin.scrollTop;
-        chatWin.insertBefore(buildChatFrag(data.lines, true), chatWin.firstChild);
-        // restore scroll so the view doesn't jump
-        chatWin.scrollTop = oldTop + (chatWin.scrollHeight - oldH);
-      } else {
-        chatWin.innerHTML = '';
-        chatLastDay = null;
-        chatWin.appendChild(buildChatFrag(data.lines, false));
-        chatWin.scrollTop = chatWin.scrollHeight;
-      }
-
-      if (data.oldest_id !== null && (chatOldestId === null || data.oldest_id < chatOldestId)) {
-        chatOldestId = data.oldest_id;
-      }
-      chatHasMore = data.has_more;
-    } catch (e) {
-      console.error('chat load error:', e);
-    } finally {
-      chatLoading = false;
-    }
-  }
-
-  chatWin.addEventListener('scroll', function () {
-    if (chatWin.scrollTop < 60 && chatHasMore && !chatLoading) loadChat(true);
-  });
-
-  loadChat(false);
-
   // ── Announcements ─────────────────────────────────────────────────
   const announceList = document.getElementById('announce-list');
   let announceOffset  = 0;

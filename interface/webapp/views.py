@@ -9,7 +9,7 @@ from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
 from django.views.decorators.http import require_http_methods
 from django.db.models import Count
 
-from .models import Location, App, PendingUser, UserProfile, Announcement, FeaturedProject, ApiToken, ChatLine
+from .models import Location, App, PendingUser, UserProfile, Announcement, FeaturedProject, ApiToken
 from . import stalwart
 from .plans import PLANS, ALL_PLAN_ROLES, USERNAME_RE, plan_from_roles
 import logging
@@ -132,75 +132,6 @@ def api_announce(request):
     announcement = Announcement.objects.create(body=body, author=author[:100], source=source)
     return JsonResponse({'id': announcement.id, 'created_at': announcement.created_at.isoformat()}, status=201)
 
-
-@csrf_exempt
-@require_http_methods(["GET", "POST"])
-def api_chat(request):
-    if request.method == 'GET':
-        try:
-            limit = min(int(request.GET.get('limit', 50)), 100)
-        except ValueError:
-            limit = 50
-        before_id = request.GET.get('before')
-
-        qs = ChatLine.objects.all()
-        if before_id:
-            try:
-                qs = qs.filter(id__lt=int(before_id))
-            except ValueError:
-                pass
-
-        lines = list(qs.order_by('-created_at')[:limit])
-        has_more = False
-        if lines:
-            oldest_in_page = lines[-1]
-            has_more = ChatLine.objects.filter(id__lt=oldest_in_page.id).exists()
-
-        lines.reverse()
-        oldest_id = lines[0].id if lines else None
-
-        data = [
-            {
-                'id': line.id,
-                'nick': line.nick,
-                'message': line.message,
-                'channel': line.channel,
-                'created_at': line.created_at.isoformat(),
-            }
-            for line in lines
-        ]
-        return JsonResponse({'lines': data, 'has_more': has_more, 'oldest_id': oldest_id})
-
-    # POST — requires token
-    auth_header = request.META.get('HTTP_AUTHORIZATION', '')
-    if not auth_header.startswith('Bearer '):
-        return JsonResponse({'error': 'Unauthorized'}, status=401)
-    raw_token = auth_header[len('Bearer '):]
-    token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
-    valid = list(ApiToken.objects.filter(active=True).values_list('token_hash', flat=True))
-    if not any(secrets.compare_digest(token_hash, h) for h in valid):
-        return JsonResponse({'error': 'Unauthorized'}, status=401)
-
-    try:
-        payload = json.loads(request.body)
-    except (json.JSONDecodeError, ValueError):
-        return JsonResponse({'error': 'Invalid JSON'}, status=400)
-
-    nick = payload.get('nick', '').strip()
-    message = payload.get('message', '').strip()
-    channel = payload.get('channel', '#lobby').strip()
-
-    if not nick or not message:
-        return JsonResponse({'error': 'nick and message are required'}, status=400)
-
-    line = ChatLine.objects.create(nick=nick[:100], message=message[:500], channel=channel[:100])
-
-    excess = ChatLine.objects.count() - 50
-    if excess > 0:
-        oldest_ids = list(ChatLine.objects.values_list('id', flat=True)[:excess])
-        ChatLine.objects.filter(id__in=oldest_ids).delete()
-
-    return JsonResponse({'id': line.id, 'created_at': line.created_at.isoformat()}, status=201)
 
 def logout_view(request: HttpRequest) -> HttpResponse:
     auth_logout(request)
