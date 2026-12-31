@@ -5,7 +5,7 @@ description = "Add your description here"
 requires-python = ">=3.12"
 dependencies = [
     "asgiref==3.8.1",
-    "certifi==2025.6.15",
+    "certifi==2026.10.18",
     "charset-normalizer==3.4.2",
     "django==5.0.7",
     "django-oidc-provider==0.8.4",
